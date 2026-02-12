@@ -1,0 +1,1165 @@
+<!doctype html>
+<html lang="pt-br">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Monitoramento Ambiental</title>
+
+  <style>
+    :root{
+      --text:#fff;
+      --muted: rgba(255,255,255,.88);
+      --muted2: rgba(255,255,255,.70);
+
+      --card: rgba(12, 55, 110, 0.28);
+      --card2: rgba(12, 55, 110, 0.22);
+      --shadow: 0 16px 35px rgba(0,0,0,.18);
+      --radius: 22px;
+      --maxw: 520px;
+
+      --g1: #4aa3df;
+      --g2: #2b6fc0;
+      --g3: #1c3d8a;
+      --bgOverlay: rgba(0,0,0,.06);
+
+      --rainOpacity: 0;
+      --flashOpacity: 0;
+
+      --riskColor: rgba(60, 210, 120, .95);
+      --riskGlow: rgba(60, 210, 120, .22);
+    }
+
+    *{ box-sizing:border-box; }
+
+    body{
+      margin:0;
+      font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial;
+      color: var(--text);
+      height:100vh;
+      overflow:hidden;
+      background: linear-gradient(180deg, var(--g1), var(--g2), var(--g3));
+      transition: background 900ms ease;
+      position:relative;
+    }
+
+    body::before{
+      content:"";
+      position:absolute;
+      inset:0;
+      background: var(--bgOverlay);
+      pointer-events:none;
+      z-index:0;
+      transition: background 900ms ease;
+    }
+
+    .rain{
+      position:absolute;
+      inset:-20px 0 0 0;
+      pointer-events:none;
+      z-index:1;
+      opacity: var(--rainOpacity);
+      transition: opacity 600ms ease;
+      overflow:hidden;
+    }
+    .rain::before{
+      content:"";
+      position:absolute;
+      inset:-220px -220px -220px -220px;
+      background-image:
+        repeating-linear-gradient(
+          120deg,
+          rgba(255,255,255,.18) 0px,
+          rgba(255,255,255,.18) 1px,
+          transparent 2px,
+          transparent 14px
+        );
+      animation: rainFall 0.85s linear infinite;
+      opacity: .75;
+      filter: blur(.25px);
+    }
+    @keyframes rainFall{
+      from { transform: translateY(-200px); }
+      to   { transform: translateY(200px); }
+    }
+
+    .flash{
+      position:absolute;
+      inset:0;
+      z-index:2;
+      pointer-events:none;
+      background: rgba(255,255,255,1);
+      opacity: var(--flashOpacity);
+      transition: opacity 120ms linear;
+    }
+
+    .app{
+      height:100vh;
+      overflow-y:auto;
+      scroll-snap-type:y mandatory;
+      -webkit-overflow-scrolling: touch;
+      position:relative;
+      z-index:3;
+    }
+
+    .screen{
+      min-height:100vh;
+      padding: 16px 12px 20px;
+      display:flex;
+      justify-content:center;
+      scroll-snap-align:start;
+    }
+
+    .wrap{
+      width:100%;
+      max-width:var(--maxw);
+    }
+
+    .topBar{
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap: 10px;
+      background: rgba(25,105,185,.28);
+      border: 1px solid rgba(255,255,255,.14);
+      border-radius: 18px;
+      padding: 10px 12px;
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(2px);
+    }
+    .city{
+      font-weight: 980;
+      font-size: 16px;
+      letter-spacing:.2px;
+    }
+    .clock{
+      font-weight: 980;
+      font-size: 13px;
+      color: rgba(255,255,255,.92);
+    }
+
+    .hero{
+      margin-top: 12px;
+      text-align:center;
+    }
+    .heroStatus{
+      font-size: 20px;
+      font-weight: 980;
+      color: rgba(255,255,255,.95);
+      margin-bottom: 6px;
+    }
+    .heroRow{
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      gap: 12px;
+    }
+    .heroTemp{
+      font-size: 84px;
+      line-height:1;
+      font-weight: 990;
+      letter-spacing:-2px;
+    }
+    .heroIcon{
+      width: 74px;
+      height: 74px;
+      filter: drop-shadow(0 10px 18px rgba(0,0,0,.18));
+    }
+    .heroMinMax{
+      margin-top: 8px;
+      font-size: 15px;
+      font-weight: 950;
+      color: var(--muted);
+    }
+
+    .safetyCard{
+      margin-top: 12px;
+      border-radius: var(--radius);
+      border: 1px solid rgba(255,255,255,.14);
+      box-shadow: var(--shadow);
+      padding: 12px 12px 10px;
+      background: linear-gradient(180deg, rgba(0,0,0,.18), rgba(255,255,255,.06));
+      position:relative;
+      overflow:hidden;
+      backdrop-filter: blur(2px);
+    }
+    .safetyCard::before{
+      content:"";
+      position:absolute;
+      inset:0;
+      background:
+        radial-gradient(1200px 220px at 10% 0%, var(--riskGlow), transparent 60%),
+        radial-gradient(900px 220px at 90% 0%, var(--riskGlow), transparent 60%);
+      opacity:.55;
+      pointer-events:none;
+    }
+    .safetyCard::after{
+      content:"";
+      position:absolute;
+      left:0;
+      top:0;
+      bottom:0;
+      width: 10px;
+      background: var(--riskColor);
+      opacity:.95;
+    }
+
+    .safetyTop{
+      position:relative;
+      z-index:1;
+      display:flex;
+      align-items:flex-start;
+      justify-content:space-between;
+      gap: 10px;
+      padding-left: 12px;
+    }
+    .sTitle{
+      font-weight: 980;
+      font-size: 12px;
+      color: rgba(255,255,255,.86);
+      letter-spacing: .14em;
+      text-transform: uppercase;
+    }
+    .sSub{
+      margin-top: 6px;
+      font-weight: 990;
+      font-size: 16px;
+      color: rgba(255,255,255,.96);
+    }
+    .riskBadge{
+      border-radius: 14px;
+      padding: 10px 12px;
+      border: 1px solid rgba(255,255,255,.16);
+      background: rgba(0,0,0,.18);
+      color: rgba(255,255,255,.95);
+      box-shadow: 0 10px 24px rgba(0,0,0,.18);
+      min-width: 150px;
+      text-align:right;
+    }
+    .riskBadge .lvl{
+      font-size: 12px;
+      letter-spacing:.14em;
+      text-transform: uppercase;
+      color: rgba(255,255,255,.80);
+      text-align:left;
+    }
+    .riskBadge .name{
+      margin-top: 4px;
+      font-size: 15px;
+      font-weight: 980;
+    }
+
+    .riskHero{
+      margin-top: 12px;
+      border-radius: 22px;
+      border: 1px solid rgba(255,255,255,.16);
+      background: rgba(0,0,0,.18);
+      box-shadow: var(--shadow);
+      padding: 14px;
+      backdrop-filter: blur(2px);
+    }
+    .riskHeroTitle{
+      font-weight: 980;
+      font-size: 13px;
+      color: rgba(255,255,255,.92);
+      line-height:1.25;
+    }
+    .riskHeroRow{
+      margin-top: 10px;
+      display:flex;
+      align-items:flex-end;
+      justify-content:space-between;
+      gap: 10px;
+    }
+    .riskHeroPct{
+      font-weight: 990;
+      font-size: 64px;
+      line-height:1;
+      letter-spacing:-1px;
+    }
+    .riskHeroState{
+      font-weight: 990;
+      font-size: 13px;
+      color: rgba(255,255,255,.95);
+      padding: 10px 14px;
+      border-radius: 999px;
+      border: 1px solid rgba(255,255,255,.16);
+      background: rgba(0,0,0,.18);
+      white-space:nowrap;
+      text-transform: uppercase;
+    }
+    .riskHeroNote{
+      margin-top: 8px;
+      font-size: 11px;
+      font-weight: 950;
+      color: rgba(255,255,255,.72);
+    }
+
+    .card{
+      margin-top: 12px;
+      background: var(--card);
+      border: 1px solid rgba(255,255,255,.14);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 12px;
+      backdrop-filter: blur(2px);
+    }
+    .cardTitle{
+      display:flex;
+      justify-content:space-between;
+      align-items:center;
+      gap: 10px;
+      font-weight: 980;
+      color: var(--muted);
+      font-size: 14px;
+      margin-bottom: 10px;
+    }
+    .alerts{
+      display:flex;
+      flex-direction:column;
+      gap: 10px;
+    }
+    .alertItem{
+      display:grid;
+      grid-template-columns: 1fr auto;
+      gap: 10px;
+      align-items:center;
+      padding: 10px 10px;
+      border-radius: 18px;
+      background: rgba(255,255,255,.09);
+      border: 1px solid rgba(255,255,255,.12);
+    }
+    .alertLeft{
+      display:flex;
+      align-items:center;
+      gap: 10px;
+      min-width:0;
+    }
+    .alertIcon{
+      font-size: 20px;
+      width: 30px;
+      text-align:center;
+    }
+    .alertText{
+      font-weight: 980;
+      font-size: 15px;
+      white-space:nowrap;
+      overflow:hidden;
+      text-overflow:ellipsis;
+    }
+    .badge{
+      min-width: 130px;
+      text-align:center;
+      padding: 8px 10px;
+      border-radius: 999px;
+      font-weight: 980;
+      background: rgba(0,0,0,.18);
+      border: 1px solid rgba(255,255,255,.16);
+      font-size: 13px;
+      letter-spacing:.04em;
+    }
+
+    .navRow{
+      margin-top: 12px;
+      display:flex;
+      gap: 10px;
+    }
+    .navBtn{
+      flex:1;
+      appearance:none;
+      border: 1px solid rgba(255,255,255,.16);
+      background: rgba(0,0,0,.16);
+      color: rgba(255,255,255,.95);
+      font-weight: 980;
+      border-radius: 18px;
+      padding: 12px 10px;
+      cursor:pointer;
+      box-shadow: 0 12px 26px rgba(0,0,0,.16);
+    }
+    .navBtn:active{ transform: scale(.99); }
+
+    .hourStrip{
+      display:flex;
+      gap: 10px;
+      overflow:auto;
+      padding: 6px 2px 8px;
+    }
+    .hItem{
+      min-width: 92px;
+      text-align:center;
+      padding: 10px 10px;
+      border-radius: 18px;
+      background: rgba(255,255,255,.08);
+      border: 1px solid rgba(255,255,255,.10);
+      flex: 0 0 auto;
+    }
+    .hIcon{
+      width: 42px;
+      height: 42px;
+      filter: drop-shadow(0 10px 16px rgba(0,0,0,.14));
+    }
+    .hTime{
+      font-size: 13px;
+      font-weight: 950;
+      color: var(--muted);
+      margin-top: 6px;
+    }
+    .hTemp{
+      font-size: 24px;
+      font-weight: 990;
+      margin-top: 2px;
+    }
+    .hPop{
+      margin-top: 4px;
+      font-size: 12px;
+      font-weight: 950;
+      color: rgba(255,255,255,.88);
+      background: rgba(0,0,0,.14);
+      border: 1px solid rgba(255,255,255,.12);
+      border-radius: 999px;
+      padding: 4px 8px;
+      display:inline-block;
+    }
+
+    .pill{
+      width:100%;
+      text-align:center;
+      background: rgba(25, 105, 185, 0.28);
+      border: 1px solid rgba(255,255,255,.14);
+      padding: 12px 14px;
+      border-radius: 18px;
+      box-shadow: var(--shadow);
+      font-weight: 980;
+      font-size: 16px;
+      backdrop-filter: blur(2px);
+    }
+
+    .grid{
+      display:grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-top: 12px;
+    }
+    .tile{
+      background: var(--card2);
+      border: 1px solid rgba(255,255,255,.12);
+      border-radius: 18px;
+      padding: 12px;
+      box-shadow: var(--shadow);
+      min-height: 84px;
+      display:flex;
+      flex-direction:column;
+      justify-content:space-between;
+      backdrop-filter: blur(2px);
+    }
+    .tileTop{
+      color: var(--muted2);
+      font-weight: 980;
+      font-size: 12px;
+    }
+    .tileVal{
+      font-size: 26px;
+      font-weight: 990;
+    }
+
+    .days{
+      display:flex;
+      flex-direction:column;
+      gap: 10px;
+      margin-top: 12px;
+    }
+    .dayRow{
+      display:grid;
+      grid-template-columns: 1.4fr 0.6fr 0.8fr;
+      align-items:center;
+      gap: 10px;
+      padding: 12px 12px;
+      border-radius: 18px;
+      background: rgba(255,255,255,.08);
+      border: 1px solid rgba(255,255,255,.10);
+    }
+    .dayName{
+      font-size: 15px;
+      font-weight: 980;
+      color: rgba(255,255,255,.92);
+    }
+    .dayIcon{
+      display:flex;
+      justify-content:center;
+    }
+    .dayIcon img{
+      width: 34px;
+      height: 34px;
+      filter: drop-shadow(0 10px 16px rgba(0,0,0,.12));
+    }
+    .dayMinMax{
+      text-align:right;
+      font-size: 15px;
+      font-weight: 980;
+      color: var(--muted);
+    }
+
+    .infoBlock{
+      margin-top: 12px;
+      border-radius: var(--radius);
+      border: 1px solid rgba(255,255,255,.14);
+      box-shadow: var(--shadow);
+      padding: 14px;
+      background: rgba(0,0,0,.18);
+      backdrop-filter: blur(2px);
+    }
+    .infoTitle{
+      font-weight: 990;
+      font-size: 15px;
+      margin-bottom: 8px;
+    }
+    .infoText{
+      font-weight: 950;
+      font-size: 13px;
+      color: rgba(255,255,255,.86);
+      line-height:1.3;
+      display:flex;
+      flex-direction:column;
+      gap: 8px;
+    }
+
+    .footer{
+      margin-top: 10px;
+      text-align:center;
+      color: rgba(255,255,255,.72);
+      font-size: 12px;
+      font-weight: 950;
+    }
+  </style>
+</head>
+
+<body>
+  <div class="flash" aria-hidden="true"></div>
+  <div class="rain" aria-hidden="true"></div>
+
+  <div class="app" id="app">
+    <!-- TELA 1 -->
+    <section class="screen" id="screen1">
+      <div class="wrap">
+        <div class="topBar">
+          <div class="city" id="cityPill">Parque Imperial • Barueri - SP</div>
+          <div class="clock" id="clock">--:--:--</div>
+        </div>
+
+        <div class="safetyCard">
+          <div class="safetyTop">
+            <div>
+              <div class="sTitle">Segurança climática</div>
+              <div class="sSub">Painel de prevenção</div>
+            </div>
+
+            <div class="riskBadge" id="riskBadge">
+              <div class="lvl">Nível</div>
+              <div class="name" id="riskName">—</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="hero">
+          <div class="heroStatus" id="skyText">Carregando…</div>
+          <div class="heroRow">
+            <div class="heroTemp" id="tempNow">--°</div>
+            <img class="heroIcon" id="mainIcon" alt="Ícone do tempo" />
+          </div>
+          <div class="heroMinMax" id="minMax">Mín --° • Máx --°</div>
+        </div>
+
+        <div class="riskHero" id="floodBanner">
+          <div class="riskHeroTitle">
+            Chance de condições favoráveis a alagamento nas próximas horas
+          </div>
+          <div class="riskHeroRow">
+            <div class="riskHeroPct" id="floodPct">--%</div>
+            <div class="riskHeroState" id="floodState">—</div>
+          </div>
+          <div class="riskHeroNote" id="floodNote">Sirene e luz: só acima de 85%</div>
+        </div>
+
+        <div class="card">
+          <div class="cardTitle">
+            <span>Alertas</span>
+            <span style="font-size:12px;color:var(--muted2);font-weight:950;">sim / não</span>
+          </div>
+          <div class="alerts" id="alerts"></div>
+        </div>
+
+        <div class="navRow">
+          <button class="navBtn" id="goHours">Ver próximas horas</button>
+          <button class="navBtn" id="goDetails">Ver detalhes</button>
+        </div>
+
+        <div class="footer" id="metaText">Atualizando…</div>
+      </div>
+    </section>
+
+    <!-- TELA 2 -->
+    <section class="screen" id="screen2">
+      <div class="wrap">
+        <div class="pill">Próximas horas</div>
+
+        <div class="card">
+          <div class="cardTitle">
+            <span>Hoje</span>
+            <span style="font-size:12px;color:var(--muted2);font-weight:950;">temp + % chuva</span>
+          </div>
+          <div class="hourStrip" id="hourStrip"></div>
+        </div>
+
+        <div class="navRow">
+          <button class="navBtn" id="back1">Voltar</button>
+          <button class="navBtn" id="goDetails2">Detalhes</button>
+        </div>
+
+        <div class="footer" id="metaText2">—</div>
+      </div>
+    </section>
+
+    <!-- TELA 3 -->
+    <section class="screen" id="screen3">
+      <div class="wrap">
+        <div class="pill">Detalhes</div>
+
+        <div class="grid">
+          <div class="tile"><div class="tileTop">UV</div><div class="tileVal" id="uvVal">--</div></div>
+          <div class="tile"><div class="tileTop">Sensação</div><div class="tileVal" id="feelVal">--°</div></div>
+          <div class="tile"><div class="tileTop">Umidade</div><div class="tileVal" id="humVal">--%</div></div>
+          <div class="tile"><div class="tileTop">Vento</div><div class="tileVal" id="windVal">-- km/h</div></div>
+          <div class="tile"><div class="tileTop">Pressão</div><div class="tileVal" id="pressVal">---- hPa</div></div>
+          <div class="tile"><div class="tileTop">Visibilidade</div><div class="tileVal" id="visVal">-- km</div></div>
+        </div>
+
+        <div class="card">
+          <div class="cardTitle">
+            <span>7 dias</span>
+            <span style="font-size:12px;color:var(--muted2);font-weight:950;">mín / máx</span>
+          </div>
+          <div class="days" id="days"></div>
+        </div>
+
+        <div class="infoBlock">
+          <div class="infoTitle">Informação de segurança</div>
+          <div class="infoText">
+            <div>Este totem monitora condições ambientais para ajudar na prevenção de acidentes e desastres naturais.</div>
+            <div>• Chuva forte pode causar alagamentos</div>
+            <div>• Vento forte pode derrubar árvores e estruturas</div>
+            <div>• Tempestade oferece risco em áreas abertas</div>
+          </div>
+        </div>
+
+        <div class="navRow">
+          <button class="navBtn" id="back2">Voltar</button>
+          <button class="navBtn" id="backTop">Topo</button>
+        </div>
+
+        <div class="footer" id="metaText3">—</div>
+        <div class="footer" style="margin-top:6px; font-size:11px; opacity:.75;">
+          Versão para celular e computador
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const LAT = -23.48773178077007;
+    const LON = -46.80687768171052;
+
+    const API_KEY = "b230501c06aae6bb35c058b85aa92d21";
+    const UPDATE_EVERY_MS = 8 * 60 * 1000;
+    const SIREN_THRESHOLD = 85;
+
+    const ICONS = {
+      day: "icons/dia.png",
+      day_rain: "icons/dia_chuva.png",
+      day_partly: "icons/dia_nublado.png",
+
+      night: "icons/noite.png",
+      night_rain: "icons/noite_chuva.png",
+      night_partly: "icons/noite_nublado.png",
+      night_cloud: "icons/noite_nuvem.png",
+
+      cloud: "icons/nuvem.png",
+      storm: "icons/tempestade.png"
+    };
+
+    (function preloadIcons(){
+      Object.values(ICONS).forEach(src => { const img = new Image(); img.src = src; });
+    })();
+
+    const $ = (id) => document.getElementById(id);
+    const root = document.documentElement.style;
+
+    function clamp(n,a,b){ return Math.max(a, Math.min(b, n)); }
+    function round(x){ return (typeof x === "number") ? Math.round(x) : null; }
+
+    // Noite a partir de 18:30
+    function isNight(){
+      const now = new Date();
+      const minutes = now.getHours()*60 + now.getMinutes();
+      return (minutes >= (18*60 + 30)) || (minutes < (6*60));
+    }
+
+    function startClock(){
+      const el = $("clock");
+      setInterval(() => {
+        const now = new Date();
+        const hh = String(now.getHours()).padStart(2,"0");
+        const mm = String(now.getMinutes()).padStart(2,"0");
+        const ss = String(now.getSeconds()).padStart(2,"0");
+        el.textContent = `${hh}:${mm}:${ss}`;
+      }, 1000);
+    }
+
+    // ✅ POP corrigida: evita 100% sem mm (não confunde)
+    function popAdjusted(hourObj){
+      const popRaw = (hourObj?.pop ?? 0);
+      let popPct = Math.round(popRaw * 100);
+
+      const id = hourObj?.weather?.[0]?.id || 0;
+      const mmRain = (typeof hourObj?.rain?.["1h"] === "number") ? hourObj.rain["1h"] : 0;
+      const mmSnow = (typeof hourObj?.snow?.["1h"] === "number") ? hourObj.snow["1h"] : 0;
+      const mm = mmRain + mmSnow;
+
+      const clouds = (typeof hourObj?.clouds === "number") ? hourObj.clouds : 0;
+
+      const isStorm = (id >= 200 && id < 300);
+      const isRainFamily = (id >= 300 && id < 600);
+
+      // 1) tem chuva medida => POP real
+      if(mm > 0) return popPct;
+
+      // 2) tempestade sem mm => cap 90
+      if(isStorm) return Math.min(popPct, 90);
+
+      // 3) "rain" sem mm => caps por nuvem
+      if(isRainFamily){
+        if(clouds >= 85) return Math.min(popPct, 85);
+        return Math.min(popPct, 75);
+      }
+
+      // 4) céu limpo/nublado => caps para não virar 100 do nada
+      if(popPct >= 90) return 70;
+      if(popPct >= 80) return 65;
+
+      return popPct;
+    }
+
+    // ✅ chuva no ícone só quando fizer sentido
+    function shouldShowRainIcon(weatherId, rainMm1h, popPct, clouds){
+      const id = weatherId || 0;
+      const mm = (typeof rainMm1h === "number") ? rainMm1h : 0;
+
+      if(mm > 0) return true;
+      if(id >= 200 && id < 300) return true;
+
+      if(id >= 300 && id < 600){
+        if((popPct >= 60) && (clouds >= 85)) return true;
+        return false;
+      }
+
+      if((id === 803 || id === 804) && popPct >= 70) return true;
+
+      return false;
+    }
+
+    function pickIcon(weatherId, rainMm1h, night, popPct, clouds){
+      const id = weatherId || 0;
+
+      // tempestade sempre
+      if(id >= 200 && id < 300) return ICONS.storm;
+
+      // chuva só se fizer sentido
+      if(shouldShowRainIcon(id, rainMm1h, popPct, clouds)){
+        return night ? ICONS.night_rain : ICONS.day_rain;
+      }
+
+      // nuvens
+      if(id === 803 || id === 804) return night ? ICONS.night_cloud : ICONS.cloud;
+      if(id === 801 || id === 802) return night ? ICONS.night_partly : ICONS.day_partly;
+
+      // limpo
+      if(id === 800) return night ? ICONS.night : ICONS.day;
+
+      return night ? ICONS.night_cloud : ICONS.cloud;
+    }
+
+    function lightningOnce(){
+      root.setProperty("--flashOpacity", "0.85");
+      setTimeout(() => root.setProperty("--flashOpacity", "0"), 120);
+    }
+    function lightningStormPattern(){
+      const flashes = 1 + Math.floor(Math.random() * 3);
+      let t = 0;
+      for(let i=0;i<flashes;i++){
+        t += 180 + Math.floor(Math.random() * 420);
+        setTimeout(lightningOnce, t);
+      }
+    }
+
+    // ✅ Fundo: azul/acinzentado/roxo conforme clima
+    function setBackgroundTheme({ weatherId, night, showRain, storm }){
+      if(night){
+        root.setProperty("--g1", "#3a2a66");
+        root.setProperty("--g2", "#1f1c4d");
+        root.setProperty("--g3", "#0b0b28");
+        root.setProperty("--bgOverlay", "rgba(0,0,0,.20)");
+        root.setProperty("--rainOpacity", showRain ? "0.28" : "0");
+        return;
+      }
+
+      if(storm){
+        root.setProperty("--g1", "#5b6470");
+        root.setProperty("--g2", "#2b2f3a");
+        root.setProperty("--g3", "#2a1852");
+        root.setProperty("--bgOverlay", "rgba(0,0,0,.26)");
+        root.setProperty("--rainOpacity", "0.65");
+        lightningStormPattern();
+        return;
+      }
+
+      if(showRain){
+        root.setProperty("--g1", "#9db3c2");
+        root.setProperty("--g2", "#5f7f95");
+        root.setProperty("--g3", "#2a4b60");
+        root.setProperty("--bgOverlay", "rgba(0,0,0,.10)");
+        root.setProperty("--rainOpacity", "0.22");
+        return;
+      }
+
+      // nublado sem chuva
+      if(weatherId === 803 || weatherId === 804){
+        root.setProperty("--g1", "#92a7b8");
+        root.setProperty("--g2", "#507086");
+        root.setProperty("--g3", "#1f3f58");
+        root.setProperty("--bgOverlay", "rgba(0,0,0,.08)");
+        root.setProperty("--rainOpacity", "0");
+        return;
+      }
+
+      // sol / limpo / parcialmente nublado => azul limpo
+      root.setProperty("--g1", "#7fc5ff");
+      root.setProperty("--g2", "#2f86d8");
+      root.setProperty("--g3", "#1c4fa3");
+      root.setProperty("--bgOverlay", "rgba(0,0,0,.06)");
+      root.setProperty("--rainOpacity", "0");
+    }
+
+    function sumRainMm(hours){
+      let s = 0;
+      for(const h of hours){
+        const r = h?.rain?.["1h"];
+        if(typeof r === "number") s += r;
+      }
+      return s;
+    }
+    function maxRain1h(hours){
+      let m = 0;
+      for(const h of hours){
+        const r = h?.rain?.["1h"];
+        if(typeof r === "number") m = Math.max(m, r);
+      }
+      return m;
+    }
+    function hasStorm(hours){
+      return hours.some(h => {
+        const id = h?.weather?.[0]?.id || 0;
+        return id >= 200 && id < 300;
+      });
+    }
+
+    function calcFloodRiskPercent(data){
+      const hourly = data.hourly || [];
+      const cur = data.current || {};
+
+      const h3 = hourly.slice(0, 3);
+      const h6 = hourly.slice(0, 6);
+
+      const rain3h = sumRainMm(h3);
+      const rain6h = sumRainMm(h6);
+      const peak1h = maxRain1h(h6);
+      const storm = hasStorm(h6);
+
+      const windKmh = (typeof cur.wind_speed === "number") ? (cur.wind_speed * 3.6) : 0;
+      const popMax6h = Math.max(...h6.map(h => Math.round((h.pop || 0)*100)), 0);
+
+      const acc3 = clamp(rain3h / 30, 0, 1);
+      const acc6 = clamp(rain6h / 55, 0, 1);
+      const peak = clamp(peak1h / 15, 0, 1);
+      const wind = clamp((windKmh - 20) / 50, 0, 1);
+
+      let score =
+        (acc3 * 30) +
+        (acc6 * 25) +
+        (peak * 25) +
+        (wind * 10);
+
+      if(storm) score += 15;
+
+      if(popMax6h >= 60) score += 4;
+      if(popMax6h >= 80) score += 6;
+
+      score = Math.round(clamp(score, 0, 100));
+      return { percent: score, storm };
+    }
+
+    function floodLabel(p){
+      if(p < 10) return "MUITO BAIXO";
+      if(p < 25) return "BAIXO";
+      if(p < 45) return "PADRÃO";
+      if(p < 65) return "ALTO";
+      if(p < 80) return "MUITO ALTO";
+      return "EXTREMO";
+    }
+
+    function applyRiskUI(level){
+      if(level === "red"){
+        root.setProperty("--riskColor", "rgba(255, 70, 70, .95)");
+        root.setProperty("--riskGlow", "rgba(255, 70, 70, .26)");
+        $("riskName").textContent = "ALERTA (VERMELHO)";
+        return;
+      }
+      if(level === "yellow"){
+        root.setProperty("--riskColor", "rgba(255, 200, 40, .95)");
+        root.setProperty("--riskGlow", "rgba(255, 200, 40, .22)");
+        $("riskName").textContent = "ATENÇÃO (AMARELO)";
+        return;
+      }
+      root.setProperty("--riskColor", "rgba(60, 210, 120, .95)");
+      root.setProperty("--riskGlow", "rgba(60, 210, 120, .22)");
+      $("riskName").textContent = "NORMAL (VERDE)";
+    }
+
+    function calcGeneralLevel(data, floodPercent){
+      if(floodPercent >= 85) return "red";
+
+      const cur = data.current || {};
+      const wid = cur.weather?.[0]?.id || 0;
+
+      const pop1 = (data.hourly?.[0]?.pop || 0) * 100;
+      const rainNow = cur.rain?.["1h"] || 0;
+      const windKmh = (cur.wind_speed || 0) * 3.6;
+
+      const unstable =
+        (wid >= 300 && wid < 600) ||
+        (pop1 >= 25) ||
+        (rainNow > 0) ||
+        (windKmh >= 25);
+
+      return unstable ? "yellow" : "green";
+    }
+
+    function renderAlerts(data, floodPercent){
+      const hourly = data.hourly || [];
+      const next3 = hourly.slice(0,3);
+      const popMax3h = Math.max(...next3.map(h => popAdjusted(h)), 0);
+
+      const umbrella = (popMax3h >= 25) ? "SIM" : "NÃO";
+      const safePlace = (floodPercent >= SIREN_THRESHOLD) ? "RECOMENDADO" : "OK";
+
+      const box = $("alerts");
+      box.innerHTML = "";
+
+      const items = [
+        { icon: "☂️", text: "Levar guarda-chuva", badge: umbrella },
+        { icon: "🏠", text: "Ficar em local seguro", badge: safePlace }
+      ];
+
+      for(const it of items){
+        const el = document.createElement("div");
+        el.className = "alertItem";
+        el.innerHTML = `
+          <div class="alertLeft">
+            <div class="alertIcon">${it.icon}</div>
+            <div class="alertText">${it.text}</div>
+          </div>
+          <div class="badge">${it.badge}</div>
+        `;
+        box.appendChild(el);
+      }
+    }
+
+    function fmtHour(unixSec, tzOffsetSec){
+      const d = new Date((unixSec + tzOffsetSec) * 1000);
+      const hh = String(d.getUTCHours()).padStart(2,"0");
+      return `${hh}:00`;
+    }
+
+    function renderHours(data){
+      const tz = data.timezone_offset ?? 0;
+      const hours = (data.hourly || []).slice(0, 8);
+      const strip = $("hourStrip");
+      strip.innerHTML = "";
+
+      const night = isNight();
+
+      hours.forEach((h, idx) => {
+        const label = idx === 0 ? "Agora" : fmtHour(h.dt, tz);
+        const t = round(h.temp);
+
+        const pop = popAdjusted(h);
+        const wid = h.weather?.[0]?.id || 0;
+        const hrain = h.rain?.["1h"];
+        const clouds = (typeof h.clouds === "number") ? h.clouds : 0;
+
+        const src = pickIcon(wid, hrain, night, pop, clouds);
+
+        const el = document.createElement("div");
+        el.className = "hItem";
+        el.innerHTML = `
+          <img class="hIcon" alt="tempo" />
+          <div class="hTime">${label}</div>
+          <div class="hTemp">${t ?? "--"}°</div>
+          <div class="hPop">${pop}% chuva</div>
+        `;
+        el.querySelector("img").src = src;
+        strip.appendChild(el);
+      });
+    }
+
+    function dayLabel(unixSec, tzOffsetSec){
+      const d = new Date((unixSec + tzOffsetSec) * 1000);
+      const names = ["Dom","Seg","Ter","Qua","Qui","Sex","Sáb"];
+      const dd = String(d.getUTCDate()).padStart(2,"0");
+      const mm = String(d.getUTCMonth()+1).padStart(2,"0");
+      return `${dd}/${mm} ${names[d.getUTCDay()]}`;
+    }
+
+    function renderDays(data){
+      const tz = data.timezone_offset ?? 0;
+      const daily = (data.daily || []).slice(0,7);
+      const box = $("days");
+      box.innerHTML = "";
+
+      const night = isNight();
+
+      daily.forEach((d, i) => {
+        const w = d.weather?.[0] || {};
+        const label = (i === 0) ? `${dayLabel(d.dt, tz)} • Hoje` : dayLabel(d.dt, tz);
+        const min = round(d.temp?.min);
+        const max = round(d.temp?.max);
+
+        const src = pickIcon(w.id, null, night, 0, 100);
+
+        const row = document.createElement("div");
+        row.className = "dayRow";
+        row.innerHTML = `
+          <div class="dayName">${label}</div>
+          <div class="dayIcon"><img alt="tempo" /></div>
+          <div class="dayMinMax">${min ?? "--"}° / ${max ?? "--"}°</div>
+        `;
+        row.querySelector("img").src = src;
+        box.appendChild(row);
+      });
+    }
+
+    function renderDetails(data){
+      const cur = data.current || {};
+      $("uvVal").textContent = (typeof cur.uvi === "number") ? Math.round(cur.uvi) : "--";
+      $("feelVal").textContent = `${round(cur.feels_like) ?? "--"}°`;
+      $("humVal").textContent = `${(typeof cur.humidity === "number") ? Math.round(cur.humidity) : "--"}%`;
+
+      const wKmh = (typeof cur.wind_speed === "number") ? Math.round(cur.wind_speed * 3.6) : null;
+      $("windVal").textContent = (wKmh === null) ? "-- km/h" : `${wKmh} km/h`;
+
+      $("pressVal").textContent = (typeof cur.pressure === "number") ? `${Math.round(cur.pressure)} hPa` : "---- hPa";
+      $("visVal").textContent = (typeof cur.visibility === "number") ? `${Math.round(cur.visibility/1000)} km` : "-- km";
+    }
+
+    async function fetchOneCall(){
+      const url =
+        `https://api.openweathermap.org/data/3.0/onecall` +
+        `?lat=${encodeURIComponent(LAT)}` +
+        `&lon=${encodeURIComponent(LON)}` +
+        `&appid=${encodeURIComponent(API_KEY)}` +
+        `&units=metric` +
+        `&lang=pt_br`;
+
+      const res = await fetch(url, { cache: "no-store" });
+      if(!res.ok){
+        const txt = await res.text().catch(()=> "");
+        throw new Error(`HTTP ${res.status}: ${txt || "Falha ao buscar dados"}`);
+      }
+      return res.json();
+    }
+
+    async function update(){
+      try{
+        $("skyText").textContent = "Atualizando…";
+
+        const data = await fetchOneCall();
+        $("cityPill").textContent = "Parque Imperial • Barueri - SP";
+
+        const cur = data.current || {};
+        const w0 = cur.weather?.[0] || {};
+        const night = isNight();
+
+        const h0 = data.hourly?.[0] || null;
+        const popNow = popAdjusted(h0);
+        const rainNow = cur.rain?.["1h"];
+        const cloudsNow = (typeof h0?.clouds === "number") ? h0.clouds : 0;
+
+        const widNow = w0.id || 0;
+        const isStormNow = (widNow >= 200 && widNow < 300);
+        const showRainNow = shouldShowRainIcon(widNow, rainNow, popNow, cloudsNow);
+
+        $("skyText").textContent = (w0.description || "—").replace(/^./, c => c.toUpperCase());
+        $("tempNow").textContent = `${round(cur.temp) ?? "--"}°`;
+
+        const d0 = data.daily?.[0];
+        $("minMax").textContent = `Mín ${round(d0?.temp?.min) ?? "--"}° • Máx ${round(d0?.temp?.max) ?? "--"}°`;
+
+        $("mainIcon").src = pickIcon(widNow, rainNow, night, popNow, cloudsNow);
+
+        const flood = calcFloodRiskPercent(data);
+        $("floodPct").textContent = `${flood.percent}%`;
+        $("floodState").textContent = floodLabel(flood.percent);
+
+        const general = calcGeneralLevel(data, flood.percent);
+        applyRiskUI(general);
+
+        setBackgroundTheme({
+          weatherId: widNow,
+          night,
+          showRain: showRainNow,
+          storm: isStormNow
+        });
+
+        renderAlerts(data, flood.percent);
+        renderHours(data);
+        renderDays(data);
+        renderDetails(data);
+
+        const now = new Date();
+        const hh = String(now.getHours()).padStart(2,"0");
+        const mm = String(now.getMinutes()).padStart(2,"0");
+        const meta = `Atualizado ${hh}:${mm} • Atualiza a cada 8 min`;
+        $("metaText").textContent = meta;
+        $("metaText2").textContent = meta;
+        $("metaText3").textContent = meta;
+
+      }catch(err){
+        $("skyText").textContent = "Erro ao carregar";
+        $("metaText").textContent = String(err.message || err);
+      }
+    }
+
+    function scrollToId(id){
+      const el = document.getElementById(id);
+      if(el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+    $("goHours").addEventListener("click", () => scrollToId("screen2"));
+    $("goDetails").addEventListener("click", () => scrollToId("screen3"));
+    $("back1").addEventListener("click", () => scrollToId("screen1"));
+    $("goDetails2").addEventListener("click", () => scrollToId("screen3"));
+    $("back2").addEventListener("click", () => scrollToId("screen2"));
+    $("backTop").addEventListener("click", () => scrollToId("screen1"));
+
+    startClock();
+    update();
+    setInterval(update, UPDATE_EVERY_MS);
+  </script>
+</body>
+</html>
